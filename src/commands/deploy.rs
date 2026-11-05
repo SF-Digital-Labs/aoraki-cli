@@ -209,7 +209,7 @@ fn lease_deploy(ctx: &Ctx, short: &str, gpu_override: Option<String>) -> Result<
     if !ctx.repo_root.join(dockerfile).exists() {
         bail!("no {dockerfile} in the repo — cloud deploys build it locally");
     }
-    let size = env_cfg.size.as_deref().unwrap_or("docker-xlarge-storage");
+    let size = env_cfg.size.as_deref().unwrap_or(crate::cli::DEFAULT_SIZE);
     let process_type = env_cfg.process_type.as_deref().unwrap_or("web");
     let name = ctx.deployment_name();
 

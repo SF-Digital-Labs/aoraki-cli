@@ -61,7 +61,10 @@ pub struct EnvConfig {
     /// Gateway release deploys: container port. Present = the gateway
     /// builds, pushes to the platform registry, and leases via the console.
     pub port: Option<u16>,
-    /// Chain SKU for the lease (console default when absent).
+    /// Compute size on the Aoraki cloud — a word: nano, small (default),
+    /// medium, large, xlarge. The console resolves it on the Aoraki
+    /// provider; the old full SKU names (`docker-small`) still mean the
+    /// same word.
     pub size: Option<String>,
     /// Dockerfile path relative to the repo root (monorepos).
     pub dockerfile: Option<String>,

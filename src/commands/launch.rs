@@ -98,7 +98,7 @@ pub fn run(args: LaunchArgs) -> Result<()> {
         if args.domain.is_some() {
             bail!("--domain is not supported for GPU deploys yet (no FQDN/TLS on GPU endpoints)");
         }
-        if args.size != "docker-xlarge-storage" {
+        if args.size != crate::cli::DEFAULT_SIZE {
             // Default value means "not set"; anything else was explicit.
             println!("note: --size does not apply to GPU deploys (the GPU model determines the unit) — ignoring");
         }
