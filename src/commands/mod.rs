@@ -55,7 +55,23 @@ pub fn dispatch(cli: Cli) -> Result<()> {
             remote,
         }),
         Command::Gpus { remote } => gpus::run(remote),
-        Command::GpuLogs { id, remote } => gpus::logs(id, remote),
+        Command::GpuLogs {
+            id,
+            follow,
+            lines,
+            since,
+            timestamps,
+            remote,
+        } => gpus::logs(
+            id,
+            gpus::LogsOpts {
+                follow,
+                lines,
+                since,
+                timestamps,
+            },
+            remote,
+        ),
         Command::Logs {
             env,
             target,
