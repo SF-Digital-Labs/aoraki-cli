@@ -29,6 +29,9 @@ pub struct OrgApps {
     leases: Vec<App>,
     /// Every deployment, for `@dpl_…` (a site's lease included).
     all_leases: Vec<App>,
+    /// A site's slug (its address: `shop-a1b2.aoraki.site`) → its id, so
+    /// the name people copy from the URL works too.
+    site_slugs: Vec<(String, String)>,
 }
 
 fn s(v: &Value, k: &str) -> Option<String> {
@@ -42,6 +45,9 @@ impl OrgApps {
         let mut out = OrgApps::default();
         for v in sites["sites"].as_array().into_iter().flatten() {
             let Some(id) = s(v, "id") else { continue };
+            if let Some(slug) = s(v, "slug") {
+                out.site_slugs.push((slug, id.clone()));
+            }
             out.sites.push(App {
                 name: s(v, "name")
                     .or_else(|| s(v, "slug"))
@@ -153,6 +159,18 @@ impl OrgApps {
             .apps()
             .filter(|a| a.name.eq_ignore_ascii_case(t))
             .collect();
+        if hits.is_empty() {
+            // The site's slug, as in its address.
+            if let Some((_, id)) = self
+                .site_slugs
+                .iter()
+                .find(|(slug, _)| slug.eq_ignore_ascii_case(t))
+            {
+                if let Some(a) = self.sites.iter().find(|a| &a.id == id) {
+                    return Ok(vec![a.clone()]);
+                }
+            }
+        }
         match hits[..] {
             [one] => Ok(vec![one.clone()]),
             [] => bail!("no app called '{t}' in {org}; the console lists them (or use its id: @wst_…, @dpl_…)"),
@@ -206,8 +224,9 @@ mod tests {
         // Two apps called `api` (a site and a container): listed, with ids.
         let err = o.find(Some("api"), "Org").unwrap_err().to_string();
         assert!(err.contains("@wst_3") && err.contains("@dpl_9"), "{err}");
-        // A site's own lease never shows up as a second app.
-        assert!(o.find(Some("shop-a1b2"), "Org").is_err());
+        // A site's slug (its address) finds the site, never its lease as a
+        // second app.
+        assert_eq!(ids(o.find(Some("shop-a1b2"), "Org")), ["wst_1"]);
         // @all: every site; @client: by label, case ignored.
         assert_eq!(ids(o.find(Some("all"), "Org")), ["wst_1", "wst_2", "wst_3"]);
         assert_eq!(ids(o.find(Some("client:ACME"), "Org")), ["wst_1", "wst_2"]);
