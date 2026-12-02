@@ -1,0 +1,439 @@
+# WP-CLI 2.12.0 commands and global flags, from `wp cli cmd-dump` (the
+# wordpress-site image's pinned phar, sha256 ce34ddd8…). Regenerate when the
+# image bumps WP_CLI_VERSION: see src/wp/words.rs. One command path per line;
+# `global` lines are WP-CLI's global flags.
+global --color
+global --context
+global --debug
+global --exec
+global --http
+global --no-color
+global --path
+global --prompt
+global --quiet
+global --require
+global --skip-packages
+global --skip-plugins
+global --skip-themes
+global --ssh
+global --url
+global --user
+cache
+cache add
+cache decr
+cache delete
+cache flush
+cache flush-group
+cache get
+cache incr
+cache patch
+cache pluck
+cache replace
+cache set
+cache supports
+cache type
+cap
+cap add
+cap list
+cap remove
+cli
+cli alias
+cli alias add
+cli alias delete
+cli alias get
+cli alias is-group
+cli alias list
+cli alias update
+cli cache
+cli cache clear
+cli cache prune
+cli check-update
+cli cmd-dump
+cli completions
+cli has-command
+cli info
+cli param-dump
+cli update
+cli version
+comment
+comment approve
+comment count
+comment create
+comment delete
+comment exists
+comment generate
+comment get
+comment list
+comment meta
+comment meta add
+comment meta delete
+comment meta get
+comment meta list
+comment meta patch
+comment meta pluck
+comment meta update
+comment recount
+comment spam
+comment status
+comment trash
+comment unapprove
+comment unspam
+comment untrash
+comment update
+config
+config create
+config delete
+config edit
+config get
+config has
+config is-true
+config list
+config path
+config set
+config shuffle-salts
+core
+core check-update
+core download
+core install
+core is-installed
+core multisite-convert
+core multisite-install
+core update
+core update-db
+core verify-checksums
+core version
+cron
+cron event
+cron event delete
+cron event list
+cron event run
+cron event schedule
+cron event unschedule
+cron schedule
+cron schedule list
+cron test
+db
+db check
+db clean
+db cli
+db columns
+db create
+db drop
+db export
+db import
+db optimize
+db prefix
+db query
+db repair
+db reset
+db search
+db size
+db tables
+embed
+embed cache
+embed cache clear
+embed cache find
+embed cache trigger
+embed fetch
+embed handler
+embed handler list
+embed provider
+embed provider list
+embed provider match
+eval
+eval-file
+export
+help
+i18n
+i18n make-json
+i18n make-mo
+i18n make-php
+i18n make-pot
+i18n update-po
+import
+language
+language core
+language core activate
+language core install
+language core is-installed
+language core list
+language core uninstall
+language core update
+language plugin
+language plugin install
+language plugin is-installed
+language plugin list
+language plugin uninstall
+language plugin update
+language theme
+language theme install
+language theme is-installed
+language theme list
+language theme uninstall
+language theme update
+maintenance-mode
+maintenance-mode activate
+maintenance-mode deactivate
+maintenance-mode is-active
+maintenance-mode status
+media
+media fix-orientation
+media image-size
+media import
+media regenerate
+menu
+menu create
+menu delete
+menu item
+menu item add-custom
+menu item add-post
+menu item add-term
+menu item delete
+menu item list
+menu item update
+menu list
+menu location
+menu location assign
+menu location list
+menu location remove
+network
+network meta
+network meta add
+network meta delete
+network meta get
+network meta list
+network meta patch
+network meta pluck
+network meta update
+option
+option add
+option delete
+option get
+option get-autoload
+option list
+option patch
+option pluck
+option set-autoload
+option update
+package
+package browse
+package install
+package list
+package path
+package uninstall
+package update
+plugin
+plugin activate
+plugin auto-updates
+plugin auto-updates disable
+plugin auto-updates enable
+plugin auto-updates status
+plugin deactivate
+plugin delete
+plugin get
+plugin install
+plugin is-active
+plugin is-installed
+plugin list
+plugin path
+plugin search
+plugin status
+plugin toggle
+plugin uninstall
+plugin update
+plugin verify-checksums
+post
+post create
+post delete
+post edit
+post exists
+post generate
+post get
+post list
+post meta
+post meta add
+post meta clean-duplicates
+post meta delete
+post meta get
+post meta list
+post meta patch
+post meta pluck
+post meta update
+post term
+post term add
+post term list
+post term remove
+post term set
+post update
+post url-to-id
+post-type
+post-type get
+post-type list
+rewrite
+rewrite flush
+rewrite list
+rewrite structure
+role
+role create
+role delete
+role exists
+role list
+role reset
+scaffold
+scaffold block
+scaffold child-theme
+scaffold plugin
+scaffold plugin-tests
+scaffold post-type
+scaffold taxonomy
+scaffold theme-tests
+scaffold underscores
+search-replace
+server
+shell
+sidebar
+sidebar list
+site
+site activate
+site archive
+site create
+site deactivate
+site delete
+site empty
+site generate
+site list
+site mature
+site meta
+site meta add
+site meta delete
+site meta get
+site meta list
+site meta patch
+site meta pluck
+site meta update
+site option
+site option add
+site option delete
+site option get
+site option list
+site option patch
+site option pluck
+site option update
+site private
+site public
+site spam
+site switch-language
+site unarchive
+site unmature
+site unspam
+super-admin
+super-admin add
+super-admin list
+super-admin remove
+taxonomy
+taxonomy get
+taxonomy list
+term
+term create
+term delete
+term generate
+term get
+term list
+term meta
+term meta add
+term meta delete
+term meta get
+term meta list
+term meta patch
+term meta pluck
+term meta update
+term migrate
+term recount
+term update
+theme
+theme activate
+theme auto-updates
+theme auto-updates disable
+theme auto-updates enable
+theme auto-updates status
+theme delete
+theme disable
+theme enable
+theme get
+theme install
+theme is-active
+theme is-installed
+theme list
+theme mod
+theme mod get
+theme mod list
+theme mod remove
+theme mod set
+theme path
+theme search
+theme status
+theme update
+transient
+transient delete
+transient get
+transient list
+transient patch
+transient pluck
+transient set
+transient type
+user
+user add-cap
+user add-role
+user application-password
+user application-password create
+user application-password delete
+user application-password exists
+user application-password get
+user application-password list
+user application-password record-usage
+user application-password update
+user check-password
+user create
+user delete
+user exists
+user generate
+user get
+user import-csv
+user list
+user list-caps
+user meta
+user meta add
+user meta delete
+user meta get
+user meta list
+user meta patch
+user meta pluck
+user meta update
+user remove-cap
+user remove-role
+user reset-password
+user session
+user session destroy
+user session list
+user set-role
+user signup
+user signup activate
+user signup delete
+user signup get
+user signup list
+user spam
+user term
+user term add
+user term list
+user term remove
+user term set
+user unspam
+user update
+widget
+widget add
+widget deactivate
+widget delete
+widget list
+widget move
+widget reset
+widget update

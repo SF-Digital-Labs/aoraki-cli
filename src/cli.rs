@@ -9,7 +9,13 @@ pub const DEFAULT_SIZE: &str = "small";
 #[command(
     name = "aoraki",
     version,
-    about = "Aoraki — ship code to the Aoraki cloud, by hand or by agent"
+    about = "Aoraki — ship code to the Aoraki cloud, by hand or by agent",
+    after_help = "Apps in the cloud:\n  \
+        aoraki @<app> <wp-cli command>   WP-CLI on a WordPress site (`wp` first is optional):\n  \
+        \x20                                aoraki @shop plugin list, aoraki @shop db export - > shop.sql\n  \
+        aoraki @<app> terminal           a shell on the app; `shell` is WP-CLI's PHP prompt\n  \
+        aoraki @all <wp-cli command>     every WordPress site (@client:<label>: one client's)\n\n\
+        <app> is a name, an id (wst_…, dpl_…) or an environment of this repo's aoraki.toml."
 )]
 pub struct Cli {
     #[command(subcommand)]

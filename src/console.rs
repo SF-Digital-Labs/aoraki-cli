@@ -68,6 +68,11 @@ impl Console {
         &self.token
     }
 
+    /// The websocket URL of an API path (https → wss).
+    pub fn ws_url(&self, path: &str) -> String {
+        ws_url(&self.api, path)
+    }
+
     pub fn console_base(&self) -> &str {
         self.api.trim_end_matches("/api/v1")
     }
@@ -89,6 +94,17 @@ impl Console {
                 .send_json(body.clone()),
         )
     }
+}
+
+/// `https://x/api/v1` + `/orgs/…` → `wss://x/api/v1/orgs/…`.
+pub fn ws_url(api: &str, path: &str) -> String {
+    let api = api.trim_end_matches('/');
+    let api = match api.split_once("://") {
+        Some(("https", rest)) => format!("wss://{rest}"),
+        Some(("http", rest)) => format!("ws://{rest}"),
+        _ => api.to_string(),
+    };
+    format!("{api}{path}")
 }
 
 /// A console answer that wasn't success. `status` is None when the request
