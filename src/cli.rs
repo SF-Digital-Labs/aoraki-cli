@@ -1,10 +1,21 @@
 use clap::{Parser, Subcommand};
 
+/// The size a deploy or launch gets when none is named: the aoraki
+/// provider's `small`. Sizes are words (nano, small, medium, large, xlarge);
+/// the console resolves them on the Aoraki provider for the network.
+pub const DEFAULT_SIZE: &str = "small";
+
 #[derive(Parser)]
 #[command(
     name = "aoraki",
     version,
-    about = "Aoraki — ship code to the Aoraki cloud, by hand or by agent"
+    about = "Aoraki — ship code to the Aoraki cloud, by hand or by agent",
+    after_help = "Apps in the cloud:\n  \
+        aoraki @<app> <wp-cli command>   WP-CLI on a WordPress site (`wp` first is optional):\n  \
+        \x20                                aoraki @shop plugin list, aoraki @shop db export - > shop.sql\n  \
+        aoraki @<app> terminal           a shell on the app; `shell` is WP-CLI's PHP prompt\n  \
+        aoraki @all <wp-cli command>     every WordPress site (@client:<label>: one client's)\n\n\
+        <app> is a name, an id (wst_…, dpl_…) or an environment of this repo's aoraki.toml."
 )]
 pub struct Cli {
     #[command(subcommand)]
@@ -88,8 +99,9 @@ pub enum Command {
         /// Environment variable KEY=VALUE (repeatable)
         #[arg(long = "env", value_name = "KEY=VALUE")]
         env: Vec<String>,
-        /// SKU size name on the target chain
-        #[arg(long, default_value = "docker-xlarge-storage")]
+        /// Compute size on the Aoraki cloud: nano, small, medium, large or
+        /// xlarge (the console lists what your network offers)
+        #[arg(long, default_value = DEFAULT_SIZE)]
         size: String,
         /// Custom domain to claim on-chain once live (e.g. site.example.com)
         #[arg(long)]
@@ -172,13 +184,13 @@ mod tests {
     }
 
     #[test]
-    fn launch_size_defaults_to_the_testnet_tier() {
+    fn launch_size_defaults_to_small() {
         let cli = parse(&["aoraki", "launch", "--image", "nginx:1", "--port", "8080"]);
         match cli.command {
             Command::Launch {
                 size, gpu, name, ..
             } => {
-                assert_eq!(size, "docker-xlarge-storage");
+                assert_eq!(size, DEFAULT_SIZE);
                 assert!(gpu.is_none(), "no --gpu means CPU deploy");
                 assert!(name.is_none(), "name defaults from image later");
             }

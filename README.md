@@ -125,6 +125,24 @@ branch = "main"
 remote = "MyOrg"          # org name — or omit with a single remote
 ```
 
+After the first cloud deploy the CLI **pins ids** into `aoraki.toml` —
+commit them so teammates and CI deploy the same thing:
+
+```toml
+[environments.production]
+branch = "main"
+deployment = "dpl_c8v4n2hw6t" # this environment's deployment (or gpu_…)
+app = "app_k3m9x2pq7d"        # its app in the console (its env vars)
+```
+
+Each environment is its own app. Deploys update exactly the pinned
+deployment (a new one joins the pinned app), so renaming either in the
+console changes nothing here — a name is for finding, never for pointing
+at something. Two environments can't pin the same deployment. A config without
+pins (from before 0.5.3) finds its live deployment by name one last time
+and pins it. An ended pinned deployment is replaced by a new one (and the
+pin updated).
+
 `server = "…"` makes it a **direct** environment (internal SSH push to a
 box); `transport = "gateway"` builds server-side from GitHub (ADR 008).
 
@@ -150,6 +168,27 @@ box); `transport = "gateway"` builds server-side from GitHub (ADR 008).
 | `aoraki config [env]` | Configmap/secret key names (never values) |
 
 Only committed code deploys — there is deliberately no way to push an uncommitted working tree. Everything running on a box is traceable to a commit.
+
+## WordPress sites: WP-CLI
+
+On a WordPress site on Sites, `aoraki` speaks WP-CLI and the `wp` is
+optional. `@target` is the first word: a name, an id (`@wst_…`, for
+scripts), `@all`, or `@client:<label>`.
+
+```
+aoraki @shop plugin list            # same as: aoraki wp @shop plugin list
+aoraki @shop db export - > shop.sql # exit 255 if the connection drops
+aoraki @all core version            # every site, 4 at a time
+aoraki @shop shell                  # interactive: wp shell, db cli, --prompt
+aoraki @shop terminal               # a shell on the site
+```
+
+The server backs the site up before destructive commands (`--no-backup`
+skips it) and refuses the few that would break a managed site. Exact
+`core update` / `plugin update --all` / `theme update --all` run the
+site's Update All (smoke check + automatic rollback). `--no-stdin` keeps
+a loop's input away from the command. A container app has no plugins
+and says so. Full guide: https://cli.aoraki.cloud/docs/wp-cli
 
 ## Not yet implemented (v1 roadmap)
 

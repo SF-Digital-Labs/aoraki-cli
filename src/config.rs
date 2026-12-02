@@ -61,12 +61,24 @@ pub struct EnvConfig {
     /// Gateway release deploys: container port. Present = the gateway
     /// builds, pushes to the platform registry, and leases via the console.
     pub port: Option<u16>,
-    /// Chain SKU for the lease (console default when absent).
+    /// Compute size on the Aoraki cloud — a word: nano, small (default),
+    /// medium, large, xlarge. The console resolves it on the Aoraki
+    /// provider; the old full SKU names (`docker-small`) still mean the
+    /// same word.
     pub size: Option<String>,
     /// Dockerfile path relative to the repo root (monorepos).
     pub dockerfile: Option<String>,
     /// Lease service name (default "web").
     pub process_type: Option<String>,
+    /// This environment's deployment in the console — dpl_… (a lease) or
+    /// gpu_… (a GPU deploy) — written by the CLI after its first deploy.
+    /// Later deploys update exactly this one, whatever it's called in the
+    /// console (renaming it there changes nothing here).
+    pub deployment: Option<String>,
+    /// This environment's app in the console (app_…), written with
+    /// `deployment`. Each environment is its own app (its own env vars):
+    /// a new deployment for it joins this app by id.
+    pub app: Option<String>,
     /// Run this environment on an Aoraki GPU: "auto" (cheapest available)
     /// or a model name from `aoraki gpus`. `aoraki deploy --gpu` overrides.
     pub gpu: Option<String>,
@@ -143,6 +155,26 @@ impl RepoConfig {
             }
             if let Some(p) = &env.deploy_script {
                 check_path(&field("deploy_script"), p)?;
+            }
+            for (f, v) in [("deployment", &env.deployment), ("app", &env.app)] {
+                if let Some(v) = v {
+                    check_word(&field(f), v)?;
+                }
+            }
+            // Two environments pinned to one deployment would let
+            // `aoraki deploy staging` update production's.
+            if let Some(dep) = &env.deployment {
+                if let Some((other, _)) = self
+                    .environments
+                    .iter()
+                    .find(|(o, e)| *o != name && e.deployment.as_ref() == Some(dep))
+                {
+                    bail!(
+                        "aoraki.toml: environments {name} and {other} both pin deployment {dep} — \
+                         each environment needs its own (remove `deployment =` from one; its \
+                         next deploy makes and pins a new one)"
+                    );
+                }
             }
             if env.server.is_none() && env.transport.is_some_and(|t| t != Transport::Lease) {
                 bail!(
@@ -641,6 +673,52 @@ pub fn resolve_target(global: &GlobalConfig, server: &str) -> String {
     }
 }
 
+
+/// Pin an environment's deployment and app ids (`[environments.<env>]
+/// deployment` / `app`) into the repo's aoraki.toml / manifest.toml,
+/// keeping hand-written formatting. Returns whether the file changed
+/// (callers tell the user to commit it).
+pub fn pin_ids(
+    repo_root: &std::path::Path,
+    env_name: &str,
+    app_id: Option<&str>,
+    deployment: Option<&str>,
+) -> Result<bool> {
+    let Some(path) = ["aoraki.toml", "manifest.toml"]
+        .iter()
+        .map(|n| repo_root.join(n))
+        .find(|p| p.exists())
+    else {
+        return Ok(false);
+    };
+    let text =
+        std::fs::read_to_string(&path).with_context(|| format!("reading {}", path.display()))?;
+    let mut doc: toml_edit::DocumentMut = text
+        .parse()
+        .with_context(|| format!("parsing {}", path.display()))?;
+    let mut changed = false;
+    if let Some(env) = doc
+        .get_mut("environments")
+        .and_then(|e| e.as_table_mut())
+        .and_then(|e| e.get_mut(env_name))
+        .and_then(|e| e.as_table_mut())
+    {
+        for (key, val) in [("deployment", deployment), ("app", app_id)] {
+            if let Some(val) = val {
+                if env.get(key).and_then(|v| v.as_str()) != Some(val) {
+                    env[key] = toml_edit::value(val);
+                    changed = true;
+                }
+            }
+        }
+    }
+    if changed {
+        std::fs::write(&path, doc.to_string())
+            .with_context(|| format!("writing {}", path.display()))?;
+    }
+    Ok(changed)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -745,6 +823,45 @@ mod tests {
     fn unknown_field_in_app_is_rejected() {
         let bad = format!("{MINIMAL_ENV}\n[app.extra]\nx = 1\n");
         assert!(toml::from_str::<RepoConfig>(&bad).is_err());
+    }
+
+    /// Names find, ids reference (tree rule, 2026-12-01): after a deploy the
+    /// CLI pins the app's and the environment's deployment ids into the
+    /// committed config, keeping the human's formatting and comments.
+    #[test]
+    fn pins_app_and_deployment_ids_keeping_the_file() {
+        let tmp = tempfile::tempdir().unwrap();
+        let path = tmp.path().join("aoraki.toml");
+        let original = "# my app\n[app]\nname = \"shop\" # the console name\n\n[environments.production]\nbranch = \"main\"\nport = 8080\n\n[environments.staging]\nbranch = \"dev\"\n";
+        std::fs::write(&path, original).unwrap();
+
+        assert!(pin_ids(tmp.path(), "production", Some("app_abc2345678"), Some("dpl_def2345678")).unwrap());
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert!(text.contains("# my app") && text.contains("# the console name"), "{text}");
+        let cfg: RepoConfig = toml::from_str(&text).unwrap();
+        let prod = &cfg.environments["production"];
+        assert_eq!(prod.app.as_deref(), Some("app_abc2345678"));
+        assert_eq!(prod.deployment.as_deref(), Some("dpl_def2345678"));
+        // Each environment is its own app: staging isn't touched.
+        assert_eq!(cfg.environments["staging"].app, None);
+        assert_eq!(cfg.app.name, "shop", "the name stays a label");
+        cfg.validate().unwrap();
+
+        // Same ids again: nothing to write (no churn in git).
+        let before = std::fs::metadata(&path).unwrap().modified().unwrap();
+        assert!(!pin_ids(tmp.path(), "production", Some("app_abc2345678"), Some("dpl_def2345678")).unwrap());
+        assert_eq!(std::fs::metadata(&path).unwrap().modified().unwrap(), before);
+
+        // An unknown environment is left alone; no config file → no-op.
+        assert!(!pin_ids(tmp.path(), "preview", None, Some("dpl_x")).unwrap());
+
+        // Two environments pinned to one deployment are refused.
+        assert!(pin_ids(tmp.path(), "staging", None, Some("dpl_def2345678")).unwrap());
+        let cfg: RepoConfig = toml::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        let err = cfg.validate().unwrap_err().to_string();
+        assert!(err.contains("both pin deployment dpl_def2345678"), "{err}");
+        let empty = tempfile::tempdir().unwrap();
+        assert!(!pin_ids(empty.path(), "production", Some("app_x"), None).unwrap());
     }
 
     #[test]
