@@ -169,6 +169,27 @@ box); `transport = "gateway"` builds server-side from GitHub (ADR 008).
 
 Only committed code deploys — there is deliberately no way to push an uncommitted working tree. Everything running on a box is traceable to a commit.
 
+## WordPress sites: WP-CLI
+
+On a WordPress site on Sites, `aoraki` speaks WP-CLI and the `wp` is
+optional. `@target` is the first word: a name, an id (`@wst_…`, for
+scripts), `@all`, or `@client:<label>`.
+
+```
+aoraki @shop plugin list            # same as: aoraki wp @shop plugin list
+aoraki @shop db export - > shop.sql # exit 255 if the connection drops
+aoraki @all core version            # every site, 4 at a time
+aoraki @shop shell                  # interactive: wp shell, db cli, --prompt
+aoraki @shop terminal               # a shell on the site
+```
+
+The server backs the site up before destructive commands (`--no-backup`
+skips it) and refuses the few that would break a managed site. Exact
+`core update` / `plugin update --all` / `theme update --all` run the
+site's Update All (smoke check + automatic rollback). `--no-stdin` keeps
+a loop's input away from the command. A container app has no plugins
+and says so. Full guide: https://cli.aoraki.cloud/docs/wp-cli
+
 ## Not yet implemented (v1 roadmap)
 
 - `aoraki rollback`
