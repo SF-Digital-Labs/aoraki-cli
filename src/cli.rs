@@ -124,6 +124,18 @@ pub enum Command {
     GpuLogs {
         /// GPU deployment id (gpu_...) — shown by `launch --gpu` and the console
         id: String,
+        /// Keep printing new lines as they arrive (Ctrl-C to stop)
+        #[arg(short = 'f', long)]
+        follow: bool,
+        /// Number of lines to show first [default: 200, or every line since --since]
+        #[arg(short = 'n', long)]
+        lines: Option<u32>,
+        /// Only lines newer than this (e.g. 90s, 30m, 2h, 1d)
+        #[arg(long)]
+        since: Option<String>,
+        /// Prefix each line with its time (UTC)
+        #[arg(short = 't', long)]
+        timestamps: bool,
         /// Remote console to target (default: [defaults].remote)
         #[arg(long)]
         remote: Option<String>,
@@ -267,6 +279,46 @@ mod tests {
                 assert!(follow);
             }
             _ => panic!("expected Logs"),
+        }
+    }
+
+    #[test]
+    fn gpu_logs_defaults_and_flags_parse() {
+        match parse(&["aoraki", "gpu-logs", "gpu_abc"]).command {
+            Command::GpuLogs {
+                id,
+                follow,
+                lines,
+                since,
+                timestamps,
+                ..
+            } => {
+                assert_eq!(id, "gpu_abc");
+                assert!(!follow);
+                assert_eq!(lines, None);
+                assert_eq!(since, None);
+                assert!(!timestamps);
+            }
+            _ => panic!("expected GpuLogs"),
+        }
+        match parse(&[
+            "aoraki", "gpu-logs", "gpu_abc", "-f", "-n", "50", "--since", "2h", "-t",
+        ])
+        .command
+        {
+            Command::GpuLogs {
+                follow,
+                lines,
+                since,
+                timestamps,
+                ..
+            } => {
+                assert!(follow);
+                assert_eq!(lines, Some(50));
+                assert_eq!(since.as_deref(), Some("2h"));
+                assert!(timestamps);
+            }
+            _ => panic!("expected GpuLogs"),
         }
     }
 
