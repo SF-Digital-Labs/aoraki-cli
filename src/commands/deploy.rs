@@ -243,7 +243,7 @@ fn lease_deploy(ctx: &Ctx, short: &str, gpu_override: Option<String>) -> Result<
                 bail!("GPU model '{gpu}' is not in the catalog — see `aoraki gpus`");
             }
         }
-        refuse_if_gpu_live(&console, &name)?;
+        refuse_if_gpu_live(&console, &name, env_cfg.deployment.as_deref())?;
     }
 
     // Env override > the console's advertised registry (each console has
@@ -340,25 +340,62 @@ fn lease_deploy(ctx: &Ctx, short: &str, gpu_override: Option<String>) -> Result<
         if !env_map.is_empty() && dotenv_is_tracked(&ctx.repo_root) {
             eprintln!("⚠ .aoraki.env is tracked by git — it holds secrets; add it to .gitignore");
         }
-        return crate::commands::launch::run_gpu(&console, &name, &image, port, &gpu, env_map);
+        let gpu_hex = crate::commands::launch::run_gpu(&console, &name, &image, port, &gpu, env_map)?;
+        // Pin only an environment that IS a GPU one (`gpu =`): a one-off
+        // `--gpu` run must not replace an environment's lease pin.
+        if env_cfg.gpu.is_some() && !env_cfg.deployment.as_deref().is_some_and(|d| d.starts_with("dpl_")) {
+            pin(ctx, None, Some(&gpu_hex));
+        }
+        return Ok(());
     }
 
-    // Upsert: an existing live deployment gets a blue-green image update;
-    // otherwise create (with first-boot env from .aoraki.env if present).
-    // "Live" is exactly the console's rule — pending or active. Ended
-    // deployments (closed, failed, expired, rejected) stay listed as
-    // history, and the name may be reused by a new deployment.
-    let existing = console.get(&format!("/orgs/{}/deployments", console.org_hex))?;
-    let existing_hex = existing["data"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .find(|d| {
-            d["name"].as_str() == Some(name.as_str())
-                && matches!(d["status"].as_str(), Some("pending" | "active"))
-        })
-        .and_then(|d| d["hex_id"].as_str().or_else(|| d["id"].as_str()))
-        .map(String::from);
+    // Upsert: the environment's live deployment gets a blue-green image
+    // update; otherwise create (first-boot env from .aoraki.env if present).
+    // WHICH deployment is the environment's pin (`deployment = "dpl_…"`) —
+    // ids reference, names only find: renaming it in the console changes
+    // nothing here. "Live" is the console's rule (pending or active); an
+    // ended pinned deployment means this deploy makes a new one.
+    let existing_hex = match env_cfg.deployment.as_deref() {
+        Some(hex) if hex.starts_with("dpl_") => {
+            let got = console
+                .get(&format!("/orgs/{}/deployments/{hex}", console.org_hex))
+                .with_context(|| {
+                    format!(
+                        "couldn't read deployment {hex}, which aoraki.toml pins for '{}' — if this \
+                         org ({}) no longer has it, remove `deployment =` to deploy a new one",
+                        ctx.env_name, console.org_hex
+                    )
+                })?;
+            let status = got["data"]["deployment"]["status"].as_str().unwrap_or("");
+            if matches!(status, "pending" | "active") {
+                Some(hex.to_string())
+            } else {
+                println!("→ pinned deployment {hex} has ended ({status}) — deploying a new one");
+                None
+            }
+        }
+        Some(other) if other.starts_with("gpu_") => bail!(
+            "aoraki.toml pins GPU deployment {other} for '{}', but this environment has no `gpu =` — \
+             add it, or remove `deployment =` to deploy a lease",
+            ctx.env_name
+        ),
+        Some(other) => bail!("aoraki.toml: `deployment = \"{other}\"` isn't a deployment id (dpl_… or gpu_…)"),
+        // Not pinned yet (configs from before 0.5.3): find the live
+        // deployment by name ONE last time; its id is pinned below.
+        None => {
+            let existing = console.get(&format!("/orgs/{}/deployments", console.org_hex))?;
+            existing["data"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .find(|d| {
+                    d["name"].as_str() == Some(name.as_str())
+                        && matches!(d["status"].as_str(), Some("pending" | "active"))
+                })
+                .and_then(|d| d["hex_id"].as_str().or_else(|| d["id"].as_str()))
+                .map(String::from)
+        }
+    };
 
     let dep_hex = match existing_hex {
         Some(hex) => {
@@ -378,6 +415,8 @@ fn lease_deploy(ctx: &Ctx, short: &str, gpu_override: Option<String>) -> Result<
             // exactly that instead of a false DEPLOYED banner.
             println!("✓ swap requested — the previous version keeps serving until the new one is healthy");
             println!("  monitor: {}/deployments/{hex}", console.console_base());
+            let app_hex = app_of(&console, &hex);
+            pin(ctx, app_hex.as_deref(), Some(&hex));
             return Ok(());
         }
         None => {
@@ -402,6 +441,10 @@ fn lease_deploy(ctx: &Ctx, short: &str, gpu_override: Option<String>) -> Result<
                     "env": env_map,
                     "size": size,
                     "process_type": process_type,
+                    // This environment's app by its id once pinned (a
+                    // console rename changes nothing); first deploy: the
+                    // server makes the app and replies with its id.
+                    "app_id": env_cfg.app,
                 }),
             )?;
             let hex = created["data"]["hex_id"]
@@ -409,6 +452,7 @@ fn lease_deploy(ctx: &Ctx, short: &str, gpu_override: Option<String>) -> Result<
                 .or_else(|| created["data"]["id"].as_str())
                 .context("deploy accepted but no deployment id returned")?
                 .to_string();
+            pin(ctx, created["data"]["app"]["id"].as_str(), Some(&hex));
             println!("deployment {hex} registered — waiting for the lease…");
             println!("  (safe to close this terminal — the deploy continues server-side)");
             hex
@@ -643,18 +687,64 @@ fn registry_login(registry: &str, console: &crate::console::Console) -> Result<(
     Ok(())
 }
 
+/// Pin this environment's deployment and app ids into aoraki.toml (names
+/// find, ids reference) and say so once, so it gets committed. Best-effort:
+/// the deploy already went through, so a read-only checkout (CI) only warns.
+fn pin(ctx: &Ctx, app_id: Option<&str>, deployment: Option<&str>) {
+    let what = [deployment, app_id].into_iter().flatten().collect::<Vec<_>>().join(" + ");
+    match crate::config::pin_ids(&ctx.repo_root, &ctx.env_name, app_id, deployment) {
+        Ok(true) => println!(
+            "  pinned {what} for '{}' in aoraki.toml — commit it so teammates and CI deploy the same one",
+            ctx.env_name
+        ),
+        Ok(false) => {}
+        Err(e) => eprintln!(
+            "⚠ couldn't pin {what} in aoraki.toml ({e:#}) — add `deployment = \"{}\"` under \
+             [environments.{}] by hand so later deploys update this one",
+            deployment.unwrap_or(""),
+            ctx.env_name
+        ),
+    }
+}
+
+/// The app (app_…) a deployment belongs to, from the console's apps list.
+fn app_of(console: &crate::console::Console, dep_hex: &str) -> Option<String> {
+    let apps = console.get(&format!("/orgs/{}/apps", console.org_hex)).ok()?;
+    apps["data"]
+        .as_array()?
+        .iter()
+        .find(|a| {
+            a["processes"]
+                .as_array()
+                .is_some_and(|ps| ps.iter().any(|p| p["hex_id"].as_str() == Some(dep_hex)))
+        })
+        .and_then(|a| a["id"].as_str())
+        .map(String::from)
+}
+
 /// Ending a deployment is a console action (it stops billing and can't be
 /// undone), so the CLI never removes a running GPU workload — it refuses
 /// and points at the console. Checked BEFORE building, so nothing is
-/// wasted and nothing is touched.
-fn refuse_if_gpu_live(console: &crate::console::Console, name: &str) -> Result<()> {
+/// wasted and nothing is touched. The environment's pinned `gpu_…` id is
+/// what's checked; an unpinned one (configs from before 0.5.3) is found by
+/// name.
+fn refuse_if_gpu_live(
+    console: &crate::console::Console,
+    name: &str,
+    pinned: Option<&str>,
+) -> Result<()> {
+    let pinned = pinned.filter(|p| p.starts_with("gpu_"));
     let list = console.get(&format!("/orgs/{}/gpu-deploys", console.org_hex))?;
     let live: Vec<String> = list["data"]
         .as_array()
         .into_iter()
         .flatten()
         .filter(|d| {
-            d["name"].as_str() == Some(name)
+            let ours = match pinned {
+                Some(p) => d["hex_id"].as_str() == Some(p) || d["id"].as_str() == Some(p),
+                None => d["name"].as_str() == Some(name),
+            };
+            ours
                 && matches!(
                     d["status"].as_str(),
                     Some("requested" | "starting" | "running")

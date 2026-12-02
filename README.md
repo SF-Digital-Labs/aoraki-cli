@@ -125,6 +125,24 @@ branch = "main"
 remote = "MyOrg"          # org name — or omit with a single remote
 ```
 
+After the first cloud deploy the CLI **pins ids** into `aoraki.toml` —
+commit them so teammates and CI deploy the same thing:
+
+```toml
+[environments.production]
+branch = "main"
+deployment = "dpl_c8v4n2hw6t" # this environment's deployment (or gpu_…)
+app = "app_k3m9x2pq7d"        # its app in the console (its env vars)
+```
+
+Each environment is its own app. Deploys update exactly the pinned
+deployment (a new one joins the pinned app), so renaming either in the
+console changes nothing here — a name is for finding, never for pointing
+at something. Two environments can't pin the same deployment. A config without
+pins (from before 0.5.3) finds its live deployment by name one last time
+and pins it. An ended pinned deployment is replaced by a new one (and the
+pin updated).
+
 `server = "…"` makes it a **direct** environment (internal SSH push to a
 box); `transport = "gateway"` builds server-side from GitHub (ADR 008).
 

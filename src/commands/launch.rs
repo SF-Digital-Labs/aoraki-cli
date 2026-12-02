@@ -102,7 +102,7 @@ pub fn run(args: LaunchArgs) -> Result<()> {
             // Default value means "not set"; anything else was explicit.
             println!("note: --size does not apply to GPU deploys (the GPU model determines the unit) — ignoring");
         }
-        return run_gpu(&console, &name, &args.image, args.port, &gpu, env_map);
+        return run_gpu(&console, &name, &args.image, args.port, &gpu, env_map).map(|_| ());
     }
 
     println!(
@@ -274,7 +274,7 @@ pub(crate) fn run_gpu(
     port: u16,
     gpu: &str,
     env_map: serde_json::Map<String, Value>,
-) -> Result<()> {
+) -> Result<String> {
     let gpu_field = if gpu == "auto" {
         Value::Null
     } else {
@@ -374,7 +374,7 @@ pub(crate) fn run_gpu(
     );
     println!("{DIM}  note: GPU endpoints are plain http on the node's port — no TLS/domain layer yet{RESET}");
     println!("{DIM}  billing runs per-hour until you un-deploy this workload{RESET}");
-    Ok(())
+    Ok(gpu_hex)
 }
 
 #[cfg(test)]

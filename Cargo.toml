@@ -1,6 +1,6 @@
 [package]
 name = "aoraki-cli"
-version = "0.5.2"
+version = "0.5.3"
 edition = "2021"
 description = "Aoraki — ship code to the Aoraki cloud from your terminal"
 license = "MIT"
