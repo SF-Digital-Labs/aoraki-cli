@@ -380,7 +380,7 @@ fn lease_deploy(ctx: &Ctx, short: &str, gpu_override: Option<String>) -> Result<
             ctx.env_name
         ),
         Some(other) => bail!("aoraki.toml: `deployment = \"{other}\"` isn't a deployment id (dpl_… or gpu_…)"),
-        // Not pinned yet (configs from before 0.5.3): find the live
+        // Not pinned yet (configs from before 0.6.0): find the live
         // deployment by name ONE last time; its id is pinned below.
         None => {
             let existing = console.get(&format!("/orgs/{}/deployments", console.org_hex))?;
@@ -726,7 +726,7 @@ fn app_of(console: &crate::console::Console, dep_hex: &str) -> Option<String> {
 /// undone), so the CLI never removes a running GPU workload — it refuses
 /// and points at the console. Checked BEFORE building, so nothing is
 /// wasted and nothing is touched. The environment's pinned `gpu_…` id is
-/// what's checked; an unpinned one (configs from before 0.5.3) is found by
+/// what's checked; an unpinned one (configs from before 0.6.0) is found by
 /// name.
 fn refuse_if_gpu_live(
     console: &crate::console::Console,

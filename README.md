@@ -139,7 +139,7 @@ Each environment is its own app. Deploys update exactly the pinned
 deployment (a new one joins the pinned app), so renaming either in the
 console changes nothing here — a name is for finding, never for pointing
 at something. Two environments can't pin the same deployment. A config without
-pins (from before 0.5.3) finds its live deployment by name one last time
+pins (from before 0.6.0) finds its live deployment by name one last time
 and pins it. An ended pinned deployment is replaced by a new one (and the
 pin updated).
 
