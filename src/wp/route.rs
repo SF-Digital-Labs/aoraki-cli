@@ -86,6 +86,10 @@ pub enum Action {
     Status,
     /// `aoraki @shop terminal`: bash in a PTY.
     Terminal,
+    /// `aoraki @shop db adminer`: a one-time sign-in link to the site's
+    /// database manager (aoraki's verb on the shared `db`; WP-CLI has no
+    /// `db adminer`).
+    DbAdminer,
     /// One of clap's commands, with the target as its environment.
     Platform(String),
     /// WP-CLI. `interactive`: it needs a PTY (§5.3), so it runs on the
@@ -103,6 +107,13 @@ pub enum Action {
         word: String,
         suggestion: Option<String>,
     },
+}
+
+/// The word after `db` (flags skipped): `adminer` in `db adminer`.
+fn db_verb(words: &[String]) -> Option<&str> {
+    let mut rest = words.iter().filter(|w| !w.starts_with('-'));
+    rest.next()?;
+    rest.next().map(String::as_str)
 }
 
 /// Spec §3.1, steps 2–5 (step 1, the target, is resolved by then).
@@ -133,6 +144,9 @@ pub fn action(inv: &Invocation, wordpress: bool, platform: &[&str]) -> Action {
     let ours = platform.contains(&word.as_str()) || words::NEW_PLATFORM.contains(&word.as_str());
     if ours && !words::SHARED.contains(&word.as_str()) {
         return Action::Platform(word);
+    }
+    if word == "db" && wordpress && db_verb(&inv.words) == Some("adminer") {
+        return Action::DbAdminer;
     }
     if words::SHARED.contains(&word.as_str()) {
         return match wordpress {
@@ -233,6 +247,18 @@ mod tests {
 
     fn act(line: &str, wordpress: bool) -> Action {
         action(&inv(line).expect("not clap"), wordpress, CLAP)
+    }
+
+    #[test]
+    fn db_adminer_is_aorakis_and_every_other_db_is_wp_clis() {
+        assert_eq!(act("@shop db adminer", true), Action::DbAdminer);
+        assert_eq!(act("wp @shop db adminer", true), wp("db adminer"));
+        assert_eq!(act("@shop db export -", true), wp("db export -"));
+        assert_eq!(act("@shop db query", true), wp("db query"));
+        assert_eq!(
+            act("@api db adminer", false),
+            Action::NotYet { word: "db".into() }
+        );
     }
 
     fn argv(s: &str) -> Vec<String> {

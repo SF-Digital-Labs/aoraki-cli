@@ -214,6 +214,29 @@ fn one(inv: &Invocation, clap: &[&str], console: &Console, app: &App) -> Result<
             )
         }
         Action::Terminal => terminal::run(&path(console, app, "terminal"), console.token(), None),
+        Action::DbAdminer => {
+            let v = console.post(
+                &format!(
+                    "/orgs/{}/wordpress/sites/{}/database/adminer",
+                    console.org_hex, app.id
+                ),
+                &serde_json::json!({}),
+            )?;
+            let link = &v["data"];
+            let url = link["url"].as_str().context("the console sent no link")?;
+            println!("{url}");
+            if !inv.quiet {
+                eprintln!(
+                    "a one-time sign-in to {}'s database manager (Adminer); it works once{}",
+                    shown(app),
+                    link["expires_at"]
+                        .as_str()
+                        .map(|t| format!(", until {t}"))
+                        .unwrap_or_default()
+                );
+            }
+            Ok(0)
+        }
         Action::Platform(word) => bail!(
             "`aoraki {label} {word}` isn't in this CLI yet for cloud apps; the console has it"
         ),
@@ -268,7 +291,7 @@ fn across(inv: &Invocation, clap: &[&str], console: &Console, apps: Vec<App>) ->
             bail!("that needs a terminal: run it on one site (`aoraki @<site> …`)")
         }
         Action::Wp { argv, .. } => argv,
-        Action::Terminal | Action::Platform(_) => {
+        Action::Terminal | Action::Platform(_) | Action::DbAdminer => {
             bail!("@{group} runs WP-CLI commands; other words take one app")
         }
         other => {
