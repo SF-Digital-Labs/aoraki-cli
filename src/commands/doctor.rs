@@ -18,7 +18,7 @@ pub fn run(env: Option<String>) -> Result<()> {
     for name in envs {
         let ctx = Ctx::load(Some(name))?;
         if ctx.env().is_lease() {
-            println!(
+            crate::prog::outln!(
                 "\nEnvironment '{}': lease (Aoraki cloud) - nothing to ssh; `aoraki deploy {}` builds locally and leases via the console",
                 ctx.env_name, ctx.env_name
             );
@@ -35,15 +35,15 @@ pub fn run(env: Option<String>) -> Result<()> {
 
     println!("\nAoraki:");
     if global.remotes.is_empty() {
-        println!("  - no remotes configured — run `aoraki login --url <aoraki-api-url>` (deploy events won't be reported)");
+        crate::prog::outln!("  - no remotes configured — run `aoraki login --url <aoraki-api-url>` (deploy events won't be reported)");
     }
     for (name, cfg) in &global.remotes {
         match &cfg.token {
-            None => println!("  - {name}: not logged in — run `aoraki login {name}`"),
+            None => crate::prog::outln!("  - {name}: not logged in — run `aoraki login {name}`"),
             Some(token) => match crate::aoraki::whoami(&cfg.api_url, token) {
                 Ok(id) => println!("  ✓ {name}: token accepted (org: {})", id.org),
                 Err(err) => {
-                    println!("  ✗ {name}: {err} — run `aoraki login {name}`");
+                    crate::prog::outln!("  ✗ {name}: {err} — run `aoraki login {name}`");
                     failed = true;
                 }
             },
@@ -83,7 +83,7 @@ fn check_env(ctx: &Ctx) -> bool {
     match ssh.capture(&format!("[ -d {bare} ] && echo yes || echo no")) {
         Ok(v) if v == "yes" => println!("  ✓ bare repo {bare}"),
         _ => {
-            println!("  ✗ bare repo {bare} missing — run `aoraki link`");
+            crate::prog::outln!("  ✗ bare repo {bare} missing — run `aoraki link`");
             ok = false;
         }
     }
@@ -95,11 +95,11 @@ fn check_env(ctx: &Ctx) -> bool {
             println!("  ✓ hook version {}", hook::HOOK_VERSION)
         }
         Ok(v) if v == "missing" => {
-            println!("  ✗ post-receive hook missing — run `aoraki link`");
+            crate::prog::outln!("  ✗ post-receive hook missing — run `aoraki link`");
             ok = false;
         }
         Ok(v) => {
-            println!("  ✗ hook outdated ({v}, want {}) — run `aoraki link`", hook::HOOK_VERSION);
+            crate::prog::outln!("  ✗ hook outdated ({v}, want {}) — run `aoraki link`", hook::HOOK_VERSION);
             ok = false;
         }
         Err(_) => {

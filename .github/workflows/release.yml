@@ -53,7 +53,10 @@ jobs:
         shell: pwsh
         run: |
           cd target/${{ matrix.target }}/release
-          Compress-Archive -Path aoraki.exe -DestinationPath aoraki-${{ matrix.target }}.zip
+          # aok: the same program by its short name (current_exe stays
+          # aoraki.exe, so `aoraki update` keeps working).
+          Set-Content -Path aok.cmd -Value '@"%~dp0aoraki.exe" %*' -Encoding ascii
+          Compress-Archive -Path aoraki.exe,aok.cmd -DestinationPath aoraki-${{ matrix.target }}.zip
           "$((Get-FileHash aoraki-${{ matrix.target }}.zip -Algorithm SHA256).Hash.ToLower())  aoraki-${{ matrix.target }}.zip" | Out-File -Encoding ascii aoraki-${{ matrix.target }}.zip.sha256
       - uses: softprops/action-gh-release@v2
         with:

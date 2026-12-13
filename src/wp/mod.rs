@@ -48,7 +48,7 @@ pub fn execute(inv: &Invocation) -> i32 {
     match run(inv, &clap) {
         Ok(code) => code,
         Err(e) => {
-            eprintln!("error: {e:#}");
+            eprintln!("error: {}", crate::prog::named(&format!("{e:#}")));
             1
         }
     }
@@ -441,9 +441,10 @@ fn repo_env(
 /// Hand a rewritten line to clap's commands (`@staging logs -f` →
 /// `logs staging -f`).
 fn clap_run(args: &[&str]) -> Result<i32> {
-    let cli =
-        crate::cli::Cli::try_parse_from(std::iter::once("aoraki").chain(args.iter().copied()))
-            .map_err(|e| anyhow::anyhow!("{e}"))?;
+    let cli = crate::cli::Cli::try_parse_from(
+        std::iter::once(crate::prog::prog()).chain(args.iter().copied()),
+    )
+    .map_err(|e| anyhow::anyhow!("{e}"))?;
     crate::commands::dispatch(cli)?;
     Ok(0)
 }

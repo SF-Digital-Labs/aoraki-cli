@@ -42,7 +42,7 @@ pub fn run(provider: String) -> Result<()> {
             .unwrap_or_default();
         if now.len() > before {
             let account = now[0]["account_login"].as_str().unwrap_or("your account");
-            println!("✓ GitHub connected ({account}) — `aoraki deploy` is ready");
+            crate::prog::outln!("✓ GitHub connected ({account}) — `aoraki deploy` is ready");
             return Ok(());
         }
     }

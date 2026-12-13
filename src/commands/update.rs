@@ -115,7 +115,7 @@ pub fn run(check: bool) -> Result<()> {
                 );
             }
         }
-        other => println!("{}", next_step(&other)),
+        other => crate::prog::outln!("{}", next_step(&other)),
     }
     Ok(())
 }

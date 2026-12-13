@@ -77,7 +77,7 @@ impl Notice {
             return;
         };
         if let Some(line) = message(&latest, current, now(), cache.notified_at) {
-            eprintln!("\n{line}");
+            eprintln!("\n{}", crate::prog::named(&line));
             cache.notified_at = now();
             save(&cache);
         }

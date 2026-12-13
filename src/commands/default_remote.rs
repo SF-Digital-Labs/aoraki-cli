@@ -8,7 +8,7 @@ use anyhow::{bail, Result};
 pub fn run(remote: Option<String>) -> Result<()> {
     let global = config::load_global()?;
     if global.remotes.is_empty() {
-        println!("no remotes configured — run `aoraki login`");
+        crate::prog::outln!("no remotes configured — run `aoraki login`");
         return Ok(());
     }
     match remote {
@@ -59,11 +59,11 @@ fn list(global: &GlobalConfig) {
         println!("{marker} {n}: {}{org}{key}", cfg.api_url);
     }
     match set_to {
-        Some(d) if !global.remotes.contains_key(d) => println!(
+        Some(d) if !global.remotes.contains_key(d) => crate::prog::outln!(
             "\nthe default '{d}' isn't a configured remote — `aoraki default <remote>` to fix"
         ),
         None if global.remotes.len() > 1 => {
-            println!("\nno default set — `aoraki default <remote>` to pick one")
+            crate::prog::outln!("\nno default set — `aoraki default <remote>` to pick one")
         }
         _ => {}
     }

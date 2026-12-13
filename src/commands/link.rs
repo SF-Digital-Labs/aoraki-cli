@@ -108,11 +108,13 @@ pub fn run() -> Result<()> {
     }
 
     if warnings > 0 {
-        println!(
+        crate::prog::outln!(
             "\nLinked with {warnings} warning(s) — see above. Run `aoraki doctor` after fixing."
         );
     } else {
-        println!("\nAll environments linked. Try `aoraki doctor`, then `aoraki deploy <env>`.");
+        crate::prog::outln!(
+            "\nAll environments linked. Try `aoraki doctor`, then `aoraki deploy <env>`."
+        );
     }
     Ok(())
 }

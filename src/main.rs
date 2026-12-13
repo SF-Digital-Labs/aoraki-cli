@@ -6,6 +6,7 @@ mod console;
 mod context;
 mod gateway;
 mod hook;
+mod prog;
 mod ssh;
 mod update_notice;
 mod util;
@@ -35,7 +36,7 @@ fn main() {
         .flatten();
     let result = commands::dispatch(cli);
     if let Err(err) = &result {
-        eprintln!("error: {err:#}");
+        eprintln!("error: {}", prog::named(&format!("{err:#}")));
     }
     if let Some(notice) = notice {
         notice.finish();

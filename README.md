@@ -24,7 +24,7 @@ Full product spec: `infrastructure/aoraki-cli-spec.md` in the manifest-internal-
 One-liner (macOS Apple Silicon/Intel, Linux x64 — grabs the latest release):
 
 ```bash
-curl -fsSL https://sf-digital-labs.github.io/aoraki-cli/install.sh | sh
+curl -fsSL https://cli.aoraki.cloud/install.sh | sh
 ```
 
 Or via Homebrew:
@@ -32,6 +32,12 @@ Or via Homebrew:
 ```bash
 brew install sf-digital-labs/tap/aoraki
 ```
+
+Both install `aoraki` and `aok`, the same program by a shorter name
+(`aok wp plugin list` = `aoraki wp plugin list`); hints name whichever you
+typed. On Windows the release zip has `aok.cmd` beside `aoraki.exe`. With
+`cargo install`, add the short name yourself:
+`ln -s "$(which aoraki)" ~/.cargo/bin/aok`.
 
 Update later with `aoraki update` — it upgrades the way you installed
 (Homebrew or the install script; `--check` only checks). About once a

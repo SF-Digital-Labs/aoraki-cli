@@ -137,10 +137,14 @@ pub fn run(remote: Option<String>, url: Option<String>, no_browser: bool) -> Res
     let after = config::load_global()?;
     match after.defaults.remote.as_deref() {
         Some(d) if d != name => {
-            println!("  commands still target '{d}' by default — `aoraki default {name}` to switch")
+            crate::prog::outln!(
+                "  commands still target '{d}' by default — `aoraki default {name}` to switch"
+            )
         }
         None if after.remotes.len() > 1 => {
-            println!("  no default remote yet — `aoraki default {name}` to make it this one")
+            crate::prog::outln!(
+                "  no default remote yet — `aoraki default {name}` to make it this one"
+            )
         }
         _ => {}
     }

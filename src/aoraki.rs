@@ -46,7 +46,7 @@ pub fn report(global: &GlobalConfig, remote_pref: Option<&str>, event: &DeployEv
         }
     };
     let Some(token) = &cfg.token else {
-        eprintln!("note: remote '{name}' has no key — run `aoraki login {name}`");
+        crate::prog::errln!("note: remote '{name}' has no key — run `aoraki login {name}`");
         return;
     };
     flush_pending(name, &cfg.api_url, token);
