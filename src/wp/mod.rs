@@ -6,6 +6,7 @@
 pub mod exec;
 pub mod many;
 pub mod route;
+pub mod site;
 pub mod socket;
 pub mod target;
 pub mod terminal;
@@ -84,6 +85,45 @@ fn run(inv: &Invocation, clap: &[&str]) -> Result<i32> {
         };
         return not_here(&none, &unknown);
     }
+    // `@shop/staging`: the site's staging copy (next spec §3.13, §85 Q17).
+    if let Some((base, rest)) = inv.target.as_deref().and_then(staging_target) {
+        if rest != "staging" {
+            bail!("@{base}/{rest}? the one site path is @{base}/staging");
+        }
+        let console = Console::connect(inv.remote.as_deref())?;
+        let apps = find(&console, Some(base))?;
+        let [prod] = &apps[..] else {
+            bail!("@{base} names {} sites; /staging takes one", apps.len());
+        };
+        if !prod.wordpress {
+            bail!(
+                "{} is a {} app; only WordPress sites have staging",
+                shown(prod),
+                prod.kind
+            );
+        }
+        let d = console.get(&format!(
+            "/orgs/{}/wordpress/sites/{}",
+            console.org_hex, prod.id
+        ))?;
+        let stg = &d["data"]["staging"];
+        let id = stg["id"].as_str().with_context(|| {
+            format!(
+                "{} has no staging copy; `aoraki @{base} staging create` makes one",
+                shown(prod)
+            )
+        })?;
+        let app = App {
+            id: id.to_string(),
+            name: stg["name"].as_str().unwrap_or(id).to_string(),
+            wordpress: true,
+            kind: "WordPress".into(),
+            status: stg["status"].as_str().unwrap_or("").to_string(),
+            client: prod.client.clone(),
+            url: None,
+        };
+        return one(inv, clap, &console, &app);
+    }
     // A name of this repo's aoraki.toml environments first (§4.1): the
     // positional environments of today keep working as `@staging`.
     if let Some(t) = inv.target.as_deref().filter(|t| is_name(t)) {
@@ -116,6 +156,13 @@ fn run(inv: &Invocation, clap: &[&str]) -> Result<i32> {
         return across(inv, clap, &console, apps);
     }
     one(inv, clap, &console, &apps[0])
+}
+
+/// `shop/staging` → (`shop`, `staging`). `/` never appears in a slug, a
+/// hex id or a hostname, so it can't be part of a site's own name.
+fn staging_target(t: &str) -> Option<(&str, &str)> {
+    t.split_once('/')
+        .filter(|(base, _)| !base.is_empty() && *base != "all" && !base.starts_with("client:"))
 }
 
 /// A name, not an id or a group.
@@ -237,6 +284,20 @@ fn one(inv: &Invocation, clap: &[&str], console: &Console, app: &App) -> Result<
             }
             Ok(0)
         }
+        Action::Site(word) => {
+            let at = inv.words.iter().position(|w| *w == word).unwrap_or(0);
+            let cmd = site::parse(&word, &inv.words[at + 1..])?;
+            site::run(
+                console,
+                app,
+                cmd,
+                &site::Flags {
+                    yes: inv.yes,
+                    quiet: inv.quiet,
+                    json: inv.json,
+                },
+            )
+        }
         Action::Platform(word) => bail!(
             "`aoraki {label} {word}` isn't in this CLI yet for cloud apps; the console has it"
         ),
@@ -291,7 +352,7 @@ fn across(inv: &Invocation, clap: &[&str], console: &Console, apps: Vec<App>) ->
             bail!("that needs a terminal: run it on one site (`aoraki @<site> …`)")
         }
         Action::Wp { argv, .. } => argv,
-        Action::Terminal | Action::Platform(_) | Action::DbAdminer => {
+        Action::Terminal | Action::Platform(_) | Action::DbAdminer | Action::Site(_) => {
             bail!("@{group} runs WP-CLI commands; other words take one app")
         }
         other => {
@@ -447,4 +508,22 @@ fn clap_run(args: &[&str]) -> Result<i32> {
     .map_err(|e| anyhow::anyhow!("{e}"))?;
     crate::commands::dispatch(cli)?;
     Ok(0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_staging_target_is_the_site_then_its_path() {
+        assert_eq!(staging_target("shop/staging"), Some(("shop", "staging")));
+        assert_eq!(
+            staging_target("wst_abc/staging"),
+            Some(("wst_abc", "staging"))
+        );
+        assert_eq!(staging_target("shop"), None);
+        assert_eq!(staging_target("all/staging"), None);
+        assert_eq!(staging_target("client:acme/staging"), None);
+        assert_eq!(staging_target("/staging"), None);
+    }
 }

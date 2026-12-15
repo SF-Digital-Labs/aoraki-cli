@@ -94,6 +94,24 @@ impl Console {
                 .send_json(body.clone()),
         )
     }
+
+    pub fn put(&self, path: &str, body: &Value) -> Result<Value> {
+        parse(
+            self.agent
+                .put(&format!("{}{path}", self.api))
+                .set("Authorization", &format!("Bearer {}", self.token))
+                .send_json(body.clone()),
+        )
+    }
+
+    pub fn delete(&self, path: &str, body: &Value) -> Result<Value> {
+        parse(
+            self.agent
+                .delete(&format!("{}{path}", self.api))
+                .set("Authorization", &format!("Bearer {}", self.token))
+                .send_json(body.clone()),
+        )
+    }
 }
 
 /// `https://x/api/v1` + `/orgs/…` → `wss://x/api/v1/orgs/…`.

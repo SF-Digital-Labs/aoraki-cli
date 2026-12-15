@@ -196,6 +196,29 @@ site's Update All (smoke check + automatic rollback). `--no-stdin` keeps
 a loop's input away from the command. A container app has no plugins
 and says so. Full guide: https://cli.aoraki.cloud/docs/wp-cli
 
+### A site's own words
+
+`staging`, `rules`, `security`, `settings` and `purge` are aoraki's on a
+WordPress site (`wp @shop …` still reaches WP-CLI). `@shop/staging` targets
+the site's staging copy.
+
+```
+aok @shop staging create [--package mini] [--domain stage.shop.com] [--yes]
+aok @shop staging push [--files|--database] [--confirm-changes N] [--delete-after] [--yes]
+aok @shop staging refresh | park | unpark | delete
+aok @shop/staging wp plugin list    # any command, on the staging copy
+aok @shop rules                     # list; rules add redirect /old /new --code 301
+aok @shop rules import [--apply]    # the .htaccess report; --apply stores it
+aok @shop security set xmlrpc on    # security lists the switches
+aok @shop settings gate on|off|show|rotate
+aok @shop settings web-server nginx # with the .htaccess report first; lines nginx can't carry over need --accept-untranslated
+aok @shop purge [/path …] [--no-cloudflare]
+```
+
+A database push over production's changes since the copy needs
+`--confirm-changes` with the number `push` prints, so a script can't push
+over orders nobody has seen.
+
 ## Not yet implemented (v1 roadmap)
 
 - `aoraki rollback`

@@ -47,7 +47,14 @@ pub fn invocation(args: &[String], clap_words: &[&str]) -> Option<Invocation> {
         target: target.clone(),
         ..Default::default()
     };
-    let mut words = rest[usize::from(target.is_some())..].iter();
+    let mut after = &rest[usize::from(target.is_some())..];
+    // `aoraki @shop wp plugin list`: `wp` after the target means the same
+    // as before it (the spec's `aok @shop/staging wp plugin list`, §3.13).
+    if !wp_first && target.is_some() && after.first().is_some_and(|w| w == "wp") {
+        inv.wp_first = true;
+        after = &after[1..];
+    }
+    let mut words = after.iter();
     let mut passthrough = false;
     while let Some(w) = words.next() {
         if passthrough {
@@ -90,6 +97,9 @@ pub enum Action {
     /// database manager (aoraki's verb on the shared `db`; WP-CLI has no
     /// `db adminer`).
     DbAdminer,
+    /// A WordPress site's own word (`staging`, `rules`, `security`,
+    /// `settings`, `purge`): a console route ([`super::site`]).
+    Site(String),
     /// One of clap's commands, with the target as its environment.
     Platform(String),
     /// WP-CLI. `interactive`: it needs a PTY (§5.3), so it runs on the
@@ -140,6 +150,9 @@ pub fn action(inv: &Invocation, wordpress: bool, platform: &[&str]) -> Action {
     };
     if word == "terminal" {
         return Action::Terminal;
+    }
+    if wordpress && super::site::WORDS.contains(&word.as_str()) {
+        return Action::Site(word);
     }
     let ours = platform.contains(&word.as_str()) || words::NEW_PLATFORM.contains(&word.as_str());
     if ours && !words::SHARED.contains(&word.as_str()) {
@@ -247,6 +260,30 @@ mod tests {
 
     fn act(line: &str, wordpress: bool) -> Action {
         action(&inv(line).expect("not clap"), wordpress, CLAP)
+    }
+
+    #[test]
+    fn a_sites_own_words_are_aorakis_on_wordpress() {
+        for w in super::super::site::WORDS {
+            assert_eq!(
+                act(&format!("@shop {w}"), true),
+                Action::Site(w.to_string())
+            );
+            assert!(!words::is_wp_word(w), "{w} is a WP-CLI word");
+        }
+        assert_eq!(
+            act("@shop staging push --files", true),
+            Action::Site("staging".into())
+        );
+        // `wp` first is always WP-CLI's.
+        assert_eq!(act("wp @shop rules", true), wp("rules"));
+        // And after the target (`aok @shop/staging wp plugin list`, §3.13).
+        assert_eq!(act("@shop wp plugin list", true), wp("plugin list"));
+        // Elsewhere they're platform words not built yet.
+        assert_eq!(
+            act("@api staging", false),
+            Action::Platform("staging".into())
+        );
     }
 
     #[test]

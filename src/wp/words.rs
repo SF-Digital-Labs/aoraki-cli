@@ -23,6 +23,8 @@ pub const SHARED: &[&str] = &["db", "config", "cache", "cron", "shell", "help"];
 /// (a WP-CLI package's `backup` would otherwise answer until then).
 pub const NEW_PLATFORM: &[&str] = &[
     "terminal", "apps", "delete", "settings", "backup", "domain", "plan", "migrate", "licence",
+    // A WordPress site's own words (next spec §3.13, §9.5, §14, S2.5).
+    "staging", "rules", "security", "purge",
 ];
 
 /// aoraki's own flags (§4.2), and whether each also goes on to WP-CLI
