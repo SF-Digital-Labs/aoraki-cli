@@ -340,10 +340,16 @@ fn lease_deploy(ctx: &Ctx, short: &str, gpu_override: Option<String>) -> Result<
         if !env_map.is_empty() && dotenv_is_tracked(&ctx.repo_root) {
             eprintln!("⚠ .aoraki.env is tracked by git — it holds secrets; add it to .gitignore");
         }
-        let gpu_hex = crate::commands::launch::run_gpu(&console, &name, &image, port, &gpu, env_map)?;
+        let gpu_hex =
+            crate::commands::launch::run_gpu(&console, &name, &image, port, &gpu, env_map)?;
         // Pin only an environment that IS a GPU one (`gpu =`): a one-off
         // `--gpu` run must not replace an environment's lease pin.
-        if env_cfg.gpu.is_some() && !env_cfg.deployment.as_deref().is_some_and(|d| d.starts_with("dpl_")) {
+        if env_cfg.gpu.is_some()
+            && !env_cfg
+                .deployment
+                .as_deref()
+                .is_some_and(|d| d.starts_with("dpl_"))
+        {
             pin(ctx, None, Some(&gpu_hex));
         }
         return Ok(());
@@ -691,7 +697,11 @@ fn registry_login(registry: &str, console: &crate::console::Console) -> Result<(
 /// find, ids reference) and say so once, so it gets committed. Best-effort:
 /// the deploy already went through, so a read-only checkout (CI) only warns.
 fn pin(ctx: &Ctx, app_id: Option<&str>, deployment: Option<&str>) {
-    let what = [deployment, app_id].into_iter().flatten().collect::<Vec<_>>().join(" + ");
+    let what = [deployment, app_id]
+        .into_iter()
+        .flatten()
+        .collect::<Vec<_>>()
+        .join(" + ");
     match crate::config::pin_ids(&ctx.repo_root, &ctx.env_name, app_id, deployment) {
         Ok(true) => println!(
             "  pinned {what} for '{}' in aoraki.toml — commit it so teammates and CI deploy the same one",
@@ -709,7 +719,9 @@ fn pin(ctx: &Ctx, app_id: Option<&str>, deployment: Option<&str>) {
 
 /// The app (app_…) a deployment belongs to, from the console's apps list.
 fn app_of(console: &crate::console::Console, dep_hex: &str) -> Option<String> {
-    let apps = console.get(&format!("/orgs/{}/apps", console.org_hex)).ok()?;
+    let apps = console
+        .get(&format!("/orgs/{}/apps", console.org_hex))
+        .ok()?;
     apps["data"]
         .as_array()?
         .iter()
@@ -744,11 +756,10 @@ fn refuse_if_gpu_live(
                 Some(p) => d["hex_id"].as_str() == Some(p) || d["id"].as_str() == Some(p),
                 None => d["name"].as_str() == Some(name),
             };
-            ours
-                && matches!(
-                    d["status"].as_str(),
-                    Some("requested" | "starting" | "running")
-                )
+            ours && matches!(
+                d["status"].as_str(),
+                Some("requested" | "starting" | "running")
+            )
         })
         .filter_map(|d| {
             d["hex_id"]

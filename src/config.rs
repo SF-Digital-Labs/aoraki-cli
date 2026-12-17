@@ -673,7 +673,6 @@ pub fn resolve_target(global: &GlobalConfig, server: &str) -> String {
     }
 }
 
-
 /// Pin an environment's deployment and app ids (`[environments.<env>]
 /// deployment` / `app`) into the repo's aoraki.toml / manifest.toml,
 /// keeping hand-written formatting. Returns whether the file changed
@@ -835,9 +834,18 @@ mod tests {
         let original = "# my app\n[app]\nname = \"shop\" # the console name\n\n[environments.production]\nbranch = \"main\"\nport = 8080\n\n[environments.staging]\nbranch = \"dev\"\n";
         std::fs::write(&path, original).unwrap();
 
-        assert!(pin_ids(tmp.path(), "production", Some("app_abc2345678"), Some("dpl_def2345678")).unwrap());
+        assert!(pin_ids(
+            tmp.path(),
+            "production",
+            Some("app_abc2345678"),
+            Some("dpl_def2345678")
+        )
+        .unwrap());
         let text = std::fs::read_to_string(&path).unwrap();
-        assert!(text.contains("# my app") && text.contains("# the console name"), "{text}");
+        assert!(
+            text.contains("# my app") && text.contains("# the console name"),
+            "{text}"
+        );
         let cfg: RepoConfig = toml::from_str(&text).unwrap();
         let prod = &cfg.environments["production"];
         assert_eq!(prod.app.as_deref(), Some("app_abc2345678"));
@@ -849,8 +857,17 @@ mod tests {
 
         // Same ids again: nothing to write (no churn in git).
         let before = std::fs::metadata(&path).unwrap().modified().unwrap();
-        assert!(!pin_ids(tmp.path(), "production", Some("app_abc2345678"), Some("dpl_def2345678")).unwrap());
-        assert_eq!(std::fs::metadata(&path).unwrap().modified().unwrap(), before);
+        assert!(!pin_ids(
+            tmp.path(),
+            "production",
+            Some("app_abc2345678"),
+            Some("dpl_def2345678")
+        )
+        .unwrap());
+        assert_eq!(
+            std::fs::metadata(&path).unwrap().modified().unwrap(),
+            before
+        );
 
         // An unknown environment is left alone; no config file → no-op.
         assert!(!pin_ids(tmp.path(), "preview", None, Some("dpl_x")).unwrap());
